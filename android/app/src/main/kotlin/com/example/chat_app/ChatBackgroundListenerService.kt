@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import com.example.chat_app.lifecycle.DeviceLockDetector
 import com.example.chat_app.lifecycle.LifecycleBehaviorConfig
 import com.example.chat_app.lifecycle.LifecycleSocketController
 import com.example.chat_app.lifecycle.LifecycleStateManager
@@ -79,7 +80,9 @@ class ChatBackgroundListenerService : Service() {
         socketManager.isStoppedByUser = false
         socketManager.isGracefulDisconnectInProgress = false
         prefsManager.saveIntentData(intent)
-        startAsForegroundService()
+        loadLifecycleConfigFromPrefs()
+        LifecycleStateManager.refreshDeviceState(notifyFlutter = false)
+        applyForegroundNotificationPolicy()
         checkListeningState()
         return START_STICKY
     }
@@ -159,24 +162,32 @@ class ChatBackgroundListenerService : Service() {
 
     /**
      * Socket holatiga qarab "Running in background" pinned notificationni boshqaradi.
-     * Background socket o'chirilganda notification ham avtomatik olib tashlanadi.
+     * Background/foreground/lock uchun socket o'chirilganda pinned notification chiqmaydi.
      */
     fun syncForegroundNotification(connectionDesired: Boolean = prefsManager.isConnectionDesired()) {
-        mainHandler.post {
-            if (socketManager.isStoppedByUser) {
-                return@post
-            }
-
-            val shouldKeepSocket = LifecycleStateManager.shouldKeepSocket(connectionDesired)
-            if (shouldKeepSocket) {
-                startAsForegroundService()
-                return@post
-            }
-
-            // Eski kod — socket uzilganda ham foreground notification qolib ketardi.
-            Log.d(TAG, "🔕 socket uzilgan, foreground notification o'chirilmoqda")
-            stopForegroundNotificationIfActive()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            applyForegroundNotificationPolicy(connectionDesired)
+            return
         }
+
+        mainHandler.post { applyForegroundNotificationPolicy(connectionDesired) }
+    }
+
+    private fun applyForegroundNotificationPolicy(
+        connectionDesired: Boolean = prefsManager.isConnectionDesired(),
+    ) {
+        if (socketManager.isStoppedByUser) {
+            return
+        }
+
+        val shouldKeepSocket = LifecycleStateManager.shouldKeepSocket(connectionDesired)
+        if (shouldKeepSocket) {
+            startAsForegroundService()
+            return
+        }
+
+        Log.d(TAG, "🔕 socket uzilgan, foreground notification o'chirilmoqda")
+        stopForegroundNotificationIfActive()
     }
 
     private fun stopForegroundNotificationIfActive() {
@@ -372,12 +383,35 @@ class ChatBackgroundListenerService : Service() {
                 putExtra(EXTRA_LAST_MESSAGE_CREATED_AT, lastMessageCreatedAt)
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val shouldPromoteToForeground = shouldPromoteToForegroundService(appContext)
+            if (shouldPromoteToForeground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 appContext.startForegroundService(intent)
                 return
             }
 
             appContext.startService(intent)
+        }
+
+        private fun shouldPromoteToForegroundService(context: Context): Boolean {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val connectionDesired = prefs.getBoolean(KEY_CONNECTION_DESIRED, false)
+            if (!connectionDesired) {
+                return false
+            }
+
+            val config = prefs.getString(KEY_LIFECYCLE_CONFIG, null)?.let { raw ->
+                runCatching {
+                    LifecycleBehaviorConfig.fromJsonObject(JSONObject(raw))
+                }.getOrNull()
+            } ?: LifecycleBehaviorConfig()
+
+            val state = when {
+                DeviceLockDetector.isDeviceLocked(context) -> PresenceState.LOCKED
+                isAppInForeground -> PresenceState.FOREGROUND
+                else -> PresenceState.BACKGROUND
+            }
+
+            return config.socketEnabledFor(state)
         }
 
         fun stop(context: Context) {

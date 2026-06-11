@@ -724,6 +724,13 @@ class ChatCubit extends Cubit<ChatState> {
       return;
     }
 
+    final lifecycleConfig = _lifecycleOrchestrator.config;
+    final presenceState = _lifecycleOrchestrator.currentState;
+    if (!lifecycleConfig.socketEnabledFor(presenceState)) {
+      await _notificationService.syncLifecycleConfig(lifecycleConfig);
+      return;
+    }
+
     final lastMessage = state.messages.isEmpty ? null : state.messages.last;
     await _notificationService.startBackgroundListener(
       userId: state.profile.userId,

@@ -139,16 +139,7 @@ class LifecycleOrchestrator {
     AppPresenceState state,
     bool enabled,
   ) async {
-    var nextConfig = _config.setSocketEnabledFor(state, enabled);
-
-    // Socket o'chirilganda shu holat uchun notification ham avtomatik o'chadi.
-    // Eski kod — socket va notification mustaqil boshqarilardi:
-    // _config = _config.setSocketEnabledFor(state, enabled);
-    if (!enabled) {
-      nextConfig = nextConfig.setNotificationEnabledFor(state, false);
-    }
-
-    _config = nextConfig;
+    _config = _config.setSocketEnabledFor(state, enabled);
     await _configRepository.save(_config);
     await _notificationService.syncLifecycleConfig(_config);
     await _applyCurrentStatePolicy();
