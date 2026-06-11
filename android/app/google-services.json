@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "48027591213",
+    "firebase_url": "https://chat-app-51beb-default-rtdb.firebaseio.com",
+    "project_id": "chat-app-51beb",
+    "storage_bucket": "chat-app-51beb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:48027591213:android:1c41b68265985a21e08ea4",
+        "android_client_info": {
+          "package_name": "com.example.chat_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBShZo8iLrLSq6nS08BSOGf673vE5U_2xE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
