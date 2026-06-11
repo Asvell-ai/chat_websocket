@@ -175,6 +175,11 @@ class ChatCubit extends Cubit<ChatState> {
     }
 
     await _chatService.saveSocketConnectionDesired(true);
+    // Global disconnect dan keyin config tiklash (disableAllForGlobalDisconnect
+    // barcha socket flaglarni o'chirib qo'ygandi).
+    final restoredConfig =
+        await _lifecycleOrchestrator.restoreConfigAfterReconnect();
+    emit(state.copyWith(lifecycleConfig: restoredConfig));
     await _startBackgroundListener();
     await _chatService.syncNativeSocketStatus();
     if (_chatService.hasActiveSocket) {
@@ -208,6 +213,10 @@ class ChatCubit extends Cubit<ChatState> {
 
     await _notificationService.stopBackgroundListener();
     await _chatService.disconnectWebSocket();
+
+    // Global socket uzilganda barcha 3 holat ham avtomatik o'chadi.
+    final config = await _lifecycleOrchestrator.disableAllForGlobalDisconnect();
+    emit(state.copyWith(lifecycleConfig: config));
   }
 
   Future<void> _bindStreams() async {

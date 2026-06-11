@@ -31,6 +31,7 @@ class SettingsScreen extends StatelessWidget {
                 LifecycleSettingsPanel(
                   config: state.lifecycleConfig,
                   currentState: state.currentPresenceState,
+                  isGlobalSocketConnected: state.isConnected,
                   customSoundName: state.customNotificationSoundName,
                   onSocketEnabledChanged: (presenceState, enabled) {
                     return context

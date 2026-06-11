@@ -38,6 +38,8 @@ class LifecycleOrchestrator {
   final LockLifecycleHandler _lockHandler;
 
   LifecycleBehaviorConfig _config = const LifecycleBehaviorConfig();
+  /// Global disconnect dan oldingi config snapshot — reconnect da tiklanadi.
+  LifecycleBehaviorConfig? _preDisconnectConfig;
   AppPresenceState _currentState = AppPresenceState.foreground;
   bool _isAppInForeground = true;
   StreamSubscription<AppPresenceState>? _nativeStateSubscription;
@@ -139,7 +141,14 @@ class LifecycleOrchestrator {
     AppPresenceState state,
     bool enabled,
   ) async {
-    _config = _config.setSocketEnabledFor(state, enabled);
+    var next = _config.setSocketEnabledFor(state, enabled);
+
+    // Socket o'chganda — o'sha holatdagi notification ham avtomatik o'chsin.
+    if (!enabled) {
+      next = next.setNotificationEnabledFor(state, false);
+    }
+
+    _config = next;
     await _configRepository.save(_config);
     await _notificationService.syncLifecycleConfig(_config);
     await _applyCurrentStatePolicy();
@@ -150,6 +159,11 @@ class LifecycleOrchestrator {
     AppPresenceState state,
     bool enabled,
   ) async {
+    // Socket o'chiq bo'lsa notification yoqib bo'lmaydi.
+    if (enabled && !_config.socketEnabledFor(state)) {
+      return _config;
+    }
+
     _config = _config.setNotificationEnabledFor(state, enabled);
     await _configRepository.save(_config);
     await _notificationService.syncLifecycleConfig(_config);
@@ -172,6 +186,34 @@ class LifecycleOrchestrator {
     await _configRepository.save(_config);
     await _notificationService.syncLifecycleConfig(_config);
     await _applyCurrentStatePolicy();
+    return _config;
+  }
+
+  /// Global socket uzilganda barcha 3 holat uchun socket va notification
+  /// avtomatik o'chadi va saqlanadi. Qayta yoqish faqat global socket
+  /// connect bo'lgandan keyin mumkin bo'ladi (UI tomondan boshqariladi).
+  Future<LifecycleBehaviorConfig> disableAllForGlobalDisconnect() async {
+    // Avvalgi configni saqlab qo'yamiz — reconnect da tiklanadi.
+    _preDisconnectConfig = _config;
+    var next = _config;
+    for (final s in AppPresenceState.values) {
+      next = next.setSocketEnabledFor(s, false);
+      next = next.setNotificationEnabledFor(s, false);
+    }
+    _config = next;
+    await _configRepository.save(_config);
+    await _notificationService.syncLifecycleConfig(_config);
+    return _config;
+  }
+
+  /// Global socket qayta ulanayotganda, disconnect dan oldingi configni
+  /// tiklaydi. Agar snapshot bo'lmasa, default config ishlatiladi.
+  Future<LifecycleBehaviorConfig> restoreConfigAfterReconnect() async {
+    final restored = _preDisconnectConfig ?? const LifecycleBehaviorConfig();
+    _preDisconnectConfig = null;
+    _config = restored;
+    await _configRepository.save(_config);
+    await _notificationService.syncLifecycleConfig(_config);
     return _config;
   }
 

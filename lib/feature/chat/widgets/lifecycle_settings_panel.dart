@@ -9,6 +9,7 @@ class LifecycleSettingsPanel extends StatelessWidget {
     super.key,
     required this.config,
     required this.currentState,
+    required this.isGlobalSocketConnected,
     required this.customSoundName,
     required this.onSocketEnabledChanged,
     required this.onNotificationEnabledChanged,
@@ -18,6 +19,11 @@ class LifecycleSettingsPanel extends StatelessWidget {
 
   final LifecycleBehaviorConfig config;
   final AppPresenceState currentState;
+
+  /// Global WebSocket (Connect/Disconnect tugmasi) ulangan yoki yo'qligi.
+  /// Bu false bo'lsa barcha holat tugmalari o'chiriladi.
+  final bool isGlobalSocketConnected;
+
   final String? customSoundName;
   final Future<void> Function(AppPresenceState state, bool enabled)
   onSocketEnabledChanged;
@@ -46,15 +52,40 @@ class LifecycleSettingsPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            'Har bir holat uchun WebSocket va notificationni alohida yoqib yoki o\'chirib qo\'yishingiz mumkin.',
-            style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
-          ),
+          if (!isGlobalSocketConnected)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF7ED),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFED7AA)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFFEA580C)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Global socket o\'chirilgan. Holat sozlamalarini boshqarish uchun avval Connect tugmasini bosing.',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFFEA580C)),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Text(
+              'Har bir holat uchun WebSocket va notificationni alohida yoqib yoki o\'chirib qo\'yishingiz mumkin.',
+              style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+            ),
           const SizedBox(height: 12),
           _StateControlCard(
             state: AppPresenceState.foreground,
             socketEnabled: config.socketInForeground,
             notificationEnabled: config.notifyInForeground,
+            isGlobalSocketConnected: isGlobalSocketConnected,
             onSocketEnabledChanged: onSocketEnabledChanged,
             onNotificationEnabledChanged: onNotificationEnabledChanged,
           ),
@@ -63,6 +94,7 @@ class LifecycleSettingsPanel extends StatelessWidget {
             state: AppPresenceState.background,
             socketEnabled: config.socketInBackground,
             notificationEnabled: config.notifyInBackground,
+            isGlobalSocketConnected: isGlobalSocketConnected,
             onSocketEnabledChanged: onSocketEnabledChanged,
             onNotificationEnabledChanged: onNotificationEnabledChanged,
           ),
@@ -71,6 +103,7 @@ class LifecycleSettingsPanel extends StatelessWidget {
             state: AppPresenceState.locked,
             socketEnabled: config.socketWhenLocked,
             notificationEnabled: config.notifyWhenLocked,
+            isGlobalSocketConnected: isGlobalSocketConnected,
             onSocketEnabledChanged: onSocketEnabledChanged,
             onNotificationEnabledChanged: onNotificationEnabledChanged,
           ),
@@ -117,6 +150,7 @@ class _StateControlCard extends StatelessWidget {
     required this.state,
     required this.socketEnabled,
     required this.notificationEnabled,
+    required this.isGlobalSocketConnected,
     required this.onSocketEnabledChanged,
     required this.onNotificationEnabledChanged,
   });
@@ -124,6 +158,7 @@ class _StateControlCard extends StatelessWidget {
   final AppPresenceState state;
   final bool socketEnabled;
   final bool notificationEnabled;
+  final bool isGlobalSocketConnected;
   final Future<void> Function(AppPresenceState state, bool enabled)
   onSocketEnabledChanged;
   final Future<void> Function(AppPresenceState state, bool enabled)
@@ -177,7 +212,7 @@ class _StateControlCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: FilledButton.tonalIcon(
-                    onPressed: socketEnabled
+                    onPressed: socketEnabled || !isGlobalSocketConnected
                         ? null
                         : () => onSocketEnabledChanged(state, true),
                     icon: const Icon(Icons.link_rounded, size: 18),
@@ -187,7 +222,7 @@ class _StateControlCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: socketEnabled
+                    onPressed: socketEnabled && isGlobalSocketConnected
                         ? () => onSocketEnabledChanged(state, false)
                         : null,
                     icon: const Icon(Icons.link_off_rounded, size: 18),
@@ -201,7 +236,7 @@ class _StateControlCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: FilledButton.tonalIcon(
-                    onPressed: notificationEnabled
+                    onPressed: notificationEnabled || !socketEnabled
                         ? null
                         : () => onNotificationEnabledChanged(state, true),
                     icon: const Icon(Icons.notifications_active_outlined, size: 18),
@@ -220,6 +255,14 @@ class _StateControlCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (!socketEnabled)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Notification yoqish uchun avval socketni ulang.',
+                  style: TextStyle(fontSize: 11, color: Colors.orange.shade700),
+                ),
+              ),
           ],
         ),
       ),

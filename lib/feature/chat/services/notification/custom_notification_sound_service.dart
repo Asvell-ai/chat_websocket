@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../notification_service.dart';
 
-/// Foydalanuvchi tanlagan notification musiqasini saqlaydi va native tomonga yuboradi.
 class CustomNotificationSoundService {
   CustomNotificationSoundService({
     required SharedPreferences preferences,
@@ -90,7 +89,7 @@ class CustomNotificationSoundService {
           await file.delete();
         }
       } catch (_) {
-        // Fayl o'chirilmasa ham default ovozga qaytamiz.
+        
       }
     }
 
